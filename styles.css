@@ -287,3 +287,13 @@ i[data-ico] svg { width: 100%; height: 100%; }
 .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .card { min-width: 0; }
 @media (max-width: 1023px) { .grid { grid-template-columns: minmax(0, 1fr); } }
+/* тема в верхней подборке: номер «1 / 6» рядом со стрелками */
+.sec__pos { align-self: center; margin-right: 6px; font-size: 13px; color: var(--dim); }
+.sec--theme .grid { animation: fade 0.2s; }
+@media (hover: hover) and (min-width: 1024px) { .sec.is-hover .sec__nav, .sec.is-hover .sec__link { opacity: 1; } }
+@media (max-width: 1023px) { .sec--theme .sec__nav { display: flex; } .sec--theme .sec__nav .sec__pos { display: none; } }
+/* «⋯» у подключённого плагина в карточке */
+.card__menu { position: absolute; right: 0; top: 100%; z-index: 30; }
+.card__menu .drop { top: 6px; }
+.card__act { z-index: 2; }
+.card:has(.card__menu .drop) { z-index: 20; }

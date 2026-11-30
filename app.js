@@ -76,6 +76,10 @@ const SETS = {
   more: ["Ещё плагины", () => PLUGINS.filter((p) => !POPULAR.includes(p.id) && !p.conn && !p.tool).map((p) => p.id)],
   own: ["Свои плагины", () => S.own.map((p) => p.id)],
 };
+// 30.11: верхняя подборка — «по темам»: стрелки ‹ › переключают тему, показываются только плагины этой темы
+const THEME_SLUG = { "Документы и файлы": "docs", "Почта и календарь": "mail", "Разработка": "dev", "Работа с текстом": "text", "Инструменты Пикабу": "pikabu-tools" };
+for (const [c, k] of Object.entries(THEME_SLUG)) SETS[k] = [c, () => PLUGINS.filter((p) => p.cat === c).map((p) => p.id)];
+const THEMES = ["popular", ...Object.values(THEME_SLUG)];
 
 /* ---------- состояние ---------- */
 const KEY = "neuro-plugins-v2";
@@ -177,7 +181,7 @@ function renderList() {
     return;
   }
   if (!q && ui.cat === "all") {
-    box.innerHTML = Object.keys(SETS).map(secHtml).join("");
+    box.innerHTML = themeHtml() + ["connectors", "pikabu", "more", "own"].map(secHtml).join("");
     return;
   }
   box.innerHTML = items.length ? `<div class="sec__h">${q ? "Найдено" : esc(ui.cat)} <small>${items.length}</small></div><div class="grid">${items.map(card).join("")}</div>` : emptySearch();
@@ -195,6 +199,14 @@ function secHtml(key) {
   return `<section class="sec" data-sec="${key}"><div class="sec__h"><h2>${title}</h2><small>${list.length}</small><a class="ibtn sec__link" href="#/plugins/s/${key}" title="Все ${title.toLowerCase()}" aria-label="Открыть подборку «${title}»">${ico("ext")}</a>${nav}</div>
     <div class="grid">${shown.map(card).join("")}</div>${pages > 1 ? `<a class="sec__all" href="#/plugins/s/${key}">Все ${list.length} ${ico("right")}</a>` : ""}</section>`;
 }
+function themeHtml() {
+  const i = ui.theme || 0, key = THEMES[i];
+  const [title, ids] = SETS[key];
+  const list = ids().map(byId).filter(Boolean);
+  const nav = `<div class="sec__nav"><span class="sec__pos">${i + 1} / ${THEMES.length}</span><button class="ibtn" data-theme="-1" ${i === 0 ? "disabled" : ""} aria-label="Предыдущая тема">${ico("left")}</button><button class="ibtn" data-theme="1" ${i === THEMES.length - 1 ? "disabled" : ""} aria-label="Следующая тема">${ico("right")}</button></div>`;
+  return `<section class="sec sec--theme" data-sec="theme"><div class="sec__h"><h2>${title}</h2><small>${list.length}</small><a class="ibtn sec__link" href="#/plugins/s/${key}" title="Все: ${title}" aria-label="Открыть подборку «${title}»">${ico("ext")}</a>${nav}</div>
+    <div class="grid">${list.slice(0, PER).map(card).join("")}</div>${list.length > 4 ? `<a class="sec__all" href="#/plugins/s/${key}">Все ${list.length} ${ico("right")}</a>` : ""}</section>`;
+}
 function vSet(key) {
   const s = SETS[key];
   if (!s) return vPage("__none__");
@@ -203,9 +215,9 @@ function vSet(key) {
 }
 function card(p) {
   const on = isOn(p), exp = isExp(p);
-  const act = p.own ? "" : on ? `<button class="ibtn ${exp ? "" : "is-ok"}" data-open="${p.id}" title="${exp ? "Нужно переподключить" : "Подключён"}">${ico(exp ? "warn" : "check")}</button>` : `<button class="ibtn" data-connect="${p.id}" title="Подключить" aria-label="Подключить ${esc(p.name)}">${ico("plus")}</button>`;
-  const tag = p.own ? `<span class="tag tag--own">Свой</span>` : exp ? `<span class="tag tag--warn">Переподключить</span>` : on ? `<span class="tag">Подключён</span>` : "";
-  return `<article class="card" data-open="${p.id}">${pi(p)}<div><div class="card__t">${esc(p.name)}${tag}</div><div class="card__d">${esc(p.d)}</div></div><div class="card__act">${act}</div></article>`;
+  // 30.11: подключённый (и свой) — «⋯» с меню, как в макете; не подключён — «+». Бейджей нет.
+  const act = on ? `<button class="ibtn" data-cardmenu="${p.id}" title="Ещё" aria-label="Действия: ${esc(p.name)}">${ico("more")}</button><div class="card__menu"></div>` : `<button class="ibtn" data-connect="${p.id}" title="Подключить" aria-label="Подключить ${esc(p.name)}">${ico("plus")}</button>`;
+  return `<article class="card" data-open="${p.id}">${pi(p)}<div><div class="card__t">${esc(p.name)}</div><div class="card__d">${esc(p.d)}</div></div><div class="card__act">${act}</div></article>`;
 }
 function empty(m, t, d, btns = []) {
   return `<div class="empty"><img src="assets/${m}.svg" alt="" /><h3>${t}</h3><p>${d}</p><div class="empty__btns">${btns.map(([l, a, p]) => `<button class="btn ${p ? "" : "btn--2"}" data-act="${a}">${l}</button>`).join("")}</div></div>`;
@@ -314,7 +326,7 @@ function dropMenu(boxId, html, cls = "") {
   const box = document.getElementById(boxId);
   if (!box) return;
   if (ui.drop === boxId) { box.innerHTML = ""; ui.drop = null; return; }
-  document.querySelectorAll("#plusDrop,#catDrop,#pageDrop").forEach((b) => (b.innerHTML = ""));
+  document.querySelectorAll("#plusDrop,#catDrop,#pageDrop,.card__menu").forEach((b) => (b.innerHTML = ""));
   box.innerHTML = `<div class="drop ${cls}">${html}</div>`;
   ui.drop = boxId;
 }
@@ -322,8 +334,8 @@ const mob = () => matchMedia("(max-width: 1023px)").matches;
 
 /* ---------- действия ---------- */
 document.addEventListener("click", (e) => {
-  const t = e.target.closest("[data-act],[data-page],[data-tab],[data-open],[data-connect],[data-prompt],[data-chat],[data-cat],[data-ovl],[data-chip],[data-demo] button");
-  if (!t) { if (ui.drop) { document.querySelectorAll("#plusDrop,#catDrop,#pageDrop").forEach((b) => (b.innerHTML = "")); ui.drop = null; } return; }
+  const t = e.target.closest("[data-cardmenu],[data-act],[data-theme],[data-page],[data-tab],[data-open],[data-connect],[data-prompt],[data-chat],[data-cat],[data-ovl],[data-chip],[data-demo] button");
+  if (!t) { if (ui.drop) { document.querySelectorAll("#plusDrop,#catDrop,#pageDrop,.card__menu").forEach((b) => (b.innerHTML = "")); ui.drop = null; } return; }
   if (t.matches("[data-ovl]") && e.target === t) return closeLayer();
   if (t.closest("[data-demo]")) {
     const g = t.closest("[data-demo]").dataset.demo;
@@ -331,6 +343,19 @@ document.addEventListener("click", (e) => {
     if (g === "net") { S.net = t.dataset.v; ui.loaded = false; }
     save(); return route();
   }
+  if (t.dataset.cardmenu) {
+    e.stopPropagation(); const p = byId(t.dataset.cardmenu); const exp = isExp(p);
+    const items = `<button class="ico-row" data-chat="${p.id}">${ico("chat")}Попробовать в чате</button>` +
+      (exp ? `<button class="ico-row" data-connect="${p.id}">${ico("warn")}Переподключить</button>` : "") +
+      `<button class="ico-row" data-open="${p.id}">${ico("file")}Открыть страницу</button>` +
+      (p.own ? `<button class="ico-row danger" data-act="ask-remove" data-id="${p.id}">${ico("trash")}Удалить</button>` : `<button class="ico-row danger" data-act="ask-off" data-id="${p.id}">${ico("off")}Отключить</button>`);
+    const box = t.nextElementSibling; const wasOpen = ui.drop === "cm-on" && box.id === "cm-on";
+    document.querySelectorAll(".card__menu").forEach((m) => { m.removeAttribute("id"); m.innerHTML = ""; });
+    if (wasOpen) { ui.drop = null; return; }
+    box.id = "cm-on"; ui.drop = null;
+    return dropMenu("cm-on", items, "drop--right" + (mob() ? " as-sheet" : ""));
+  }
+  if (t.dataset.theme) { ui.theme = Math.min(THEMES.length - 1, Math.max(0, (ui.theme || 0) + +t.dataset.theme)); const s = document.querySelector('[data-sec="theme"]'); if (s) { s.outerHTML = themeHtml(); document.querySelector('[data-sec="theme"]').classList.add("is-hover"); } sync(); return; }
   if (t.dataset.page) { const k = t.dataset.page; ui.pg[k] = Math.max(0, (ui.pg[k] || 0) + +t.dataset.d); const s = document.querySelector(`[data-sec="${k}"]`); if (s) s.outerHTML = secHtml(k); sync(); return; }
   if (t.dataset.tab) { ui.tab = t.dataset.tab; return renderList(); }
   if (t.dataset.cat) { ui.cat = t.dataset.cat; ui.drop = null; document.getElementById("catDrop").innerHTML = ""; return renderList(); }
@@ -362,14 +387,14 @@ document.addEventListener("click", (e) => {
   if (a === "retry") { S.net = "ok"; ui.loaded = false; save(); return route(); }
   if (a === "page-menu") {
     const id = location.hash.split("/")[2]; const p = byId(id);
-    return dropMenu("pageDrop", p.own ? `<button class="ico-row danger" data-act="ask-remove">${ico("trash")}Удалить плагин</button>` : `<button class="ico-row" data-act="soon">${ico("gear")}Настройки доступа</button><button class="ico-row danger" data-act="ask-off">${ico("off")}Отключить</button>`, "drop--right" + (mob() ? " as-sheet" : ""));
+    return dropMenu("pageDrop", p.own ? `<button class="ico-row danger" data-act="ask-remove" data-id="${p.id}">${ico("trash")}Удалить плагин</button>` : `<button class="ico-row" data-act="soon">${ico("gear")}Настройки доступа</button><button class="ico-row danger" data-act="ask-off" data-id="${p.id}">${ico("off")}Отключить</button>`, "drop--right" + (mob() ? " as-sheet" : ""));
   }
   if (a === "ask-off" || a === "ask-remove") {
-    const id = location.hash.split("/")[2]; const p = byId(id); const rm = a === "ask-remove";
+    const id = t.dataset.id || location.hash.split("/")[2]; const p = byId(id); const rm = a === "ask-remove";
     return modal(`<div class="modal__h"><h3>${rm ? "Удалить" : "Отключить"} ${esc(p.name)}?</h3></div><p style="color:var(--muted)">${rm ? `«${esc(p.name)}» исчезнет из «Моих плагинов» и станет недоступен в чате. Сервер можно будет подключить снова.` : "Нейро перестанет пользоваться этим сервисом в чатах. Подключить снова можно в любой момент."}</p>
       <div class="modal__btns"><button class="btn btn--danger" data-act="${rm ? "do-remove" : "do-off"}" data-id="${p.id}">${rm ? "Удалить" : "Отключить"}</button><button class="btn btn--2" data-act="close">Отмена</button></div>`);
   }
-  if (a === "do-off") { const id = t.dataset.id; S.connected = S.connected.filter((x) => x !== id); S.expired = S.expired.filter((x) => x !== id); save(); closeLayer(); route(); return toast(`${byId(id).name} отключён`); }
+  if (a === "do-off") { const id = t.dataset.id; S.connected = S.connected.filter((x) => x !== id); S.expired = S.expired.filter((x) => x !== id); save(); closeLayer(); if (document.getElementById("list")) renderList(); else route(); return toast(`${byId(id).name} отключён`); }
   if (a === "do-remove") { const id = t.dataset.id; const n = byId(id).name; S.own = S.own.filter((x) => x.id !== id); save(); closeLayer(); go("/plugins"); ui.tab = "my"; return toast(`${n} удалён`); }
   if (a === "mcp-check") {
     const url = document.getElementById("mcpUrl").value.trim(); ui.mcp.url = url;
@@ -399,7 +424,7 @@ document.addEventListener("click", (e) => {
   if (a === "reset") { try { localStorage.removeItem(KEY); } catch (er) {} S = fresh(); Object.assign(ui, { tab: "all", cat: "all", q: "", loaded: false, mcp: { url: "", st: "form" } }); return go("/plugins") || route(); }
 });
 document.addEventListener("keydown", (e) => {
-  if (e.key === "Escape") { closeLayer(); document.querySelectorAll("#plusDrop,#catDrop,#pageDrop").forEach((b) => (b.innerHTML = "")); ui.drop = null; }
+  if (e.key === "Escape") { closeLayer(); document.querySelectorAll("#plusDrop,#catDrop,#pageDrop,.card__menu").forEach((b) => (b.innerHTML = "")); ui.drop = null; }
   if (e.key === "Enter" && e.target.id === "ask" && !e.shiftKey) { e.preventDefault(); document.querySelector("[data-act=send]").click(); }
   if (e.key === "Enter" && e.target.id === "mcpUrl") document.querySelector("[data-act=mcp-check]")?.click();
 });
@@ -409,3 +434,5 @@ function sync() {
   document.querySelectorAll("i[data-ico]:empty").forEach((i) => (i.outerHTML = ico(i.dataset.ico)));
 }
 route();
+// после переключения темы стрелки остаются видны, пока курсор над подборкой
+document.addEventListener("mouseout", (e) => { const s = e.target.closest && e.target.closest(".sec.is-hover"); if (s && !s.contains(e.relatedTarget)) s.classList.remove("is-hover"); });

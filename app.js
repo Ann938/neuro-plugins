@@ -136,6 +136,9 @@ function bootCatalog() {
   const q = document.getElementById("q");
   q.value = ui.q;
   q.addEventListener("input", () => { ui.q = q.value; renderList(); });
+  // по клику в поле (макет 191:16896): на ДВ фильтр категорий прячется, поле подсвечено; пустое поле без фокуса — фильтр возвращается
+  q.addEventListener("focus", () => { ui.qFocus = true; syncSearch(); });
+  q.addEventListener("blur", () => { ui.qFocus = false; setTimeout(syncSearch, 120); });
   // «+» в шапке на МВ — справа от вкладок, как в макете
   if (matchMedia("(max-width: 1023px)").matches) document.querySelector(".tabs").after(document.querySelector(".bar__plus"));
   renderList();
@@ -146,8 +149,7 @@ function renderList() {
   document.querySelectorAll("[data-tab]").forEach((b) => b.classList.toggle("is-on", b.dataset.tab === ui.tab));
   document.getElementById("catLabel").textContent = ui.cat === "all" ? (matchMedia("(max-width: 1023px)").matches ? "Все категории" : "Все") : ui.cat;
   const q = ui.q.trim().toLowerCase();
-  // при поиске фильтр категорий прячем (макет «поиск — пустое состояние»)
-  document.getElementById("catWrap").hidden = !!q;
+  syncSearch();
   document.querySelector("[data-act=clear-q]").hidden = !ui.q;
   let items = all().filter((p) => (ui.cat === "all" || (ui.cat === "Свои плагины" ? p.own : p.cat === ui.cat)) && (!q || (p.name + " " + p.d).toLowerCase().includes(q)));
   if (ui.tab === "my") {
@@ -162,6 +164,12 @@ function renderList() {
     return;
   }
   box.innerHTML = items.length ? `<div class="grid">${items.map((p) => card(p)).join("")}</div>` : notFound();
+}
+function syncSearch() {
+  const w = document.getElementById("catWrap"); if (!w) return;
+  const active = ui.qFocus || !!ui.q.trim();
+  w.hidden = active && !mob(); // на МВ «Все категории» при поиске остаются (191:16948)
+  document.querySelector(".search").classList.toggle("is-active", active);
 }
 const notFound = () => `<div class="empty"><img src="assets/sad.svg" alt="" /><h3>Плагин не найден</h3><p>Попробуйте изменить запрос.</p></div>`;
 function popularHtml() {

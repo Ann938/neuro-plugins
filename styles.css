@@ -323,3 +323,7 @@ i[data-ico] svg { width: 100%; height: 100%; }
   .card .more { opacity: 0; }
   .card:hover .more, .card:has(.card__menu .drop) .more, .card .more:focus-visible { opacity: 1; }
 }
+/* поиск активен (фокус или введён текст) — обводка акцентом, как в макете */
+.search.is-active { border-color: #5b6cff; background: #12163a; }
+.search.is-active input { color: #fff; }
+.search input:focus-visible { outline: none; }

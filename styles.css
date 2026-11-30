@@ -248,7 +248,7 @@ i[data-ico] svg { width: 100%; height: 100%; }
   .info { grid-template-columns: 1fr 1fr; }
   .ovl.is-sheet { place-items: end stretch; padding: 0; }
   .ovl.is-sheet .modal { max-width: none; border-radius: 24px 24px 0 0; padding: 20px 16px 28px; animation: up 0.22s; }
-  .drop.as-sheet { position: fixed; left: 0; right: 0; top: auto; bottom: 0; border-radius: 24px 24px 0 0; padding: 16px 12px 28px; z-index: 85; }
+  .drop.as-sheet { position: fixed; left: 0; right: 0; top: auto; bottom: 0; border-radius: 24px 24px 0 0; padding: 16px 12px 28px; z-index: 85; box-shadow: 0 0 0 100vmax rgba(3, 4, 13, 0.65); }
   .demo__reset { margin-left: 0; }
   .demo { position: static; }
   .mhead { top: 0; }

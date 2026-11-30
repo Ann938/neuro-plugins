@@ -10,6 +10,8 @@ const P = {
   x: '<path d="m6 6 12 12M18 6 6 18"/>',
   down: '<path d="m6 9 6 6 6-6"/>',
   right: '<path d="m9 6 6 6-6 6"/>',
+  left: '<path d="m15 6-6 6 6 6"/>',
+  ext: '<path d="M14 4h6v6M20 4l-9 9M18 14v4.5a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 4 18.5v-11A1.5 1.5 0 0 1 5.5 6H10"/>',
   more: '<circle cx="5" cy="12" r="1.4" fill="currentColor"/><circle cx="12" cy="12" r="1.4" fill="currentColor"/><circle cx="19" cy="12" r="1.4" fill="currentColor"/>',
   check: '<path d="m5 12.5 4.5 4.5L19 7.5"/>',
   chat: '<path d="M5 18.5V7a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H8.5z"/>',
@@ -57,17 +59,32 @@ const PLUGINS = [
   { id: "notion", name: "Notion", c: "#2b2b33", g: "N", cat: "Документы и файлы", d: "Ищет заметки, страницы и материалы команды в рабочем пространстве Notion прямо из чата.", perm: ["read", "doc", "ro"], prov: "Notion Labs", acc: true, q: ["Найди заметки со встречи по запуску", "Что лежит в базе знаний про онбординг?", "Перескажи страницу с планом на квартал"], conn: true },
   { id: "fact-check", name: "Проверка фактов", c: "#2f6fa8", g: "✓", cat: "Инструменты Пикабу", d: "Помогает проверить утверждения из поста, найти источники и разобраться, на чём основаны выводы.", perm: ["pikabu"], prov: "Пикабу", q: ["Проверь факты в этом посте", "Есть ли источники у этого утверждения?", "Что здесь похоже на фейк?"], tool: true },
   { id: "translate", name: "Перевод", c: "#5a6bd8", g: "A", cat: "Работа с текстом", d: "Переводит тексты и сохраняет стиль: от комментария до длинной статьи.", perm: ["none"], prov: "Пикабу", q: ["Переведи на английский", "Сделай перевод проще и короче", "Как это сказать по-немецки?"] },
+  { id: "yandex-disk", name: "Яндекс Диск", c: "#e0b21b", g: "ЯД", cat: "Документы и файлы", d: "Ищет файлы на Яндекс Диске и пересказывает документы, таблицы и презентации.", perm: ["read", "doc", "ro"], prov: "Яндекс", acc: true, q: ["Найди договор с подрядчиком", "Что в последней таблице с бюджетом?", "Перескажи презентацию с планёрки"] },
+  { id: "summary", name: "Краткий пересказ", c: "#4a6fd6", g: "К", cat: "Работа с текстом", d: "Сжимает длинный текст до главного: тезисы, выводы и что сделать дальше.", perm: ["none"], prov: "Пикабу", q: ["Перескажи текст в пяти пунктах", "Какие тут главные выводы?", "Сделай TL;DR в одно предложение"] },
+  { id: "rewrite", name: "Рерайт", c: "#8a55d0", g: "Rw", cat: "Работа с текстом", d: "Переписывает текст проще, короче или в другом тоне — от официального до дружеского.", perm: ["none"], prov: "Пикабу", q: ["Перепиши проще", "Сделай текст короче вдвое", "Перепиши в дружеском тоне"] },
+  { id: "video-summary", name: "Пересказ видео", c: "#d04a6a", g: "▶", cat: "Работа с текстом", d: "Пересказывает видео из поста по субтитрам и отмечает, на какой минуте главное.", perm: ["pikabu"], prov: "Пикабу", q: ["О чём это видео?", "На какой минуте главное?", "Выпиши рецепт из видео"] },
+  { id: "jira", name: "Jira", c: "#2f6fd6", g: "J", cat: "Разработка", d: "Находит задачи и спринты, пересказывает обсуждения в тикетах.", perm: ["repo", "ro"], prov: "Atlassian", acc: true, q: ["Какие задачи на мне в спринте?", "Перескажи обсуждение в задаче", "Что блокирует релиз?"] },
   { id: "gitlab", name: "GitLab", c: "#d0602d", g: "GL", cat: "Разработка", d: "Ищет задачи, мерж-реквесты и вики в проектах GitLab.", perm: ["repo", "ro"], prov: "GitLab Inc.", acc: true, q: ["Какие задачи на мне?", "Что в последнем merge request?", "Найди страницу вики про деплой"] },
 ];
-const POPULAR = ["razbor-posta", "poisk-pikabu", "typograf", "google-drive", "yandex-mail", "calendar", "pdf", "github"];
+// «Популярные» — 14, как в макете: на ДВ видно 8, остальные листаются стрелками ‹ ›; значок ↗ ведёт на страницу подборки
+const POPULAR = ["razbor-posta", "poisk-pikabu", "typograf", "google-drive", "yandex-mail", "calendar", "pdf", "github", "notion", "yandex-disk", "summary", "fact-check", "translate", "rewrite"];
+const PER = 8;
+const SETS = {
+  popular: ["Популярные плагины", () => POPULAR],
+  connectors: ["Коннекторы", () => PLUGINS.filter((p) => p.conn).map((p) => p.id)],
+  pikabu: ["Инструменты Пикабу", () => PLUGINS.filter((p) => p.tool).map((p) => p.id)],
+  more: ["Ещё плагины", () => PLUGINS.filter((p) => !POPULAR.includes(p.id) && !p.conn && !p.tool).map((p) => p.id)],
+  own: ["Свои плагины", () => S.own.map((p) => p.id)],
+};
 
 /* ---------- состояние ---------- */
-const KEY = "neuro-plugins-v1";
-const fresh = () => ({ auth: "guest", net: "ok", connected: [], expired: [], own: [], seeded: false });
+const KEY = "neuro-plugins-v2";
+// 30.11: сценарий гостя пока убран (Аня уточняет) — прототип сразу как для вошедшего
+const fresh = () => ({ auth: "user", net: "ok", connected: ["typograf", "calendar"], expired: ["calendar"], own: [], seeded: true });
 let S = fresh();
-try { const s = JSON.parse(localStorage.getItem(KEY) || "null"); if (s) S = { ...fresh(), ...s }; } catch (e) {}
+try { const s = JSON.parse(localStorage.getItem(KEY) || "null"); if (s) S = { ...fresh(), ...s, auth: "user" }; } catch (e) {}
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
-const ui = { tab: "all", cat: "all", q: "", drop: null, loaded: false, mcp: { url: "", st: "form" } };
+const ui = { tab: "all", cat: "all", q: "", drop: null, loaded: false, mcp: { url: "", st: "form" }, pg: {} };
 let pending = null;
 
 const all = () => [...PLUGINS, ...S.own];
@@ -89,6 +106,7 @@ function route() {
   const m = document.getElementById("main");
   if (parts[0] === "chat") m.innerHTML = vChat(params);
   else if (parts[0] === "plugins" && parts[1] === "mcp") m.innerHTML = vMcp();
+  else if (parts[0] === "plugins" && parts[1] === "s" && parts[2]) m.innerHTML = vSet(parts[2]);
   else if (parts[0] === "plugins" && parts[1]) m.innerHTML = vPage(decodeURIComponent(parts[1]));
   else { m.innerHTML = vCatalog(); bootCatalog(); }
   window.scrollTo(0, 0);
@@ -159,13 +177,30 @@ function renderList() {
     return;
   }
   if (!q && ui.cat === "all") {
-    const sec = (t, ids) => { const list = ids.map(byId).filter(Boolean); return `<section class="sec"><h2 class="sec__h">${t} <small>${list.length}</small></h2><div class="grid">${list.map(card).join("")}</div></section>`; };
-    box.innerHTML = sec("Популярные плагины", POPULAR) + sec("Коннекторы", PLUGINS.filter((p) => p.conn).map((p) => p.id)) + sec("Инструменты Пикабу", PLUGINS.filter((p) => p.tool).map((p) => p.id)) + sec("Ещё плагины", PLUGINS.filter((p) => !POPULAR.includes(p.id) && !p.conn && !p.tool).map((p) => p.id)) + (S.own.length ? sec("Свои плагины", S.own.map((p) => p.id)) : "");
+    box.innerHTML = Object.keys(SETS).map(secHtml).join("");
     return;
   }
   box.innerHTML = items.length ? `<div class="sec__h">${q ? "Найдено" : esc(ui.cat)} <small>${items.length}</small></div><div class="grid">${items.map(card).join("")}</div>` : emptySearch();
 }
 const emptySearch = () => empty("sad", ui.q ? `По запросу «${esc(ui.q.trim())}» ничего не нашли` : "В этой категории пока пусто", "Проверьте название или подключите сервис сами — через свой MCP-сервер.", [["Подключить MCP-сервер", "mcp", 1], ["Сбросить поиск", "reset-filter"]]);
+// подборка на вкладке «Все»: заголовок, число, ↗ на страницу подборки, ‹ › листание по 8 (ДВ — по наведению)
+function secHtml(key) {
+  const [title, ids] = SETS[key];
+  const list = ids().map(byId).filter(Boolean);
+  if (!list.length) return "";
+  const pages = Math.ceil(list.length / PER);
+  const pg = Math.min(ui.pg[key] || 0, pages - 1);
+  const shown = list.slice(pg * PER, pg * PER + PER);
+  const nav = pages > 1 ? `<div class="sec__nav"><button class="ibtn" data-page="${key}" data-d="-1" ${pg === 0 ? "disabled" : ""} aria-label="Назад">${ico("left")}</button><button class="ibtn" data-page="${key}" data-d="1" ${pg === pages - 1 ? "disabled" : ""} aria-label="Дальше">${ico("right")}</button></div>` : "";
+  return `<section class="sec" data-sec="${key}"><div class="sec__h"><h2>${title}</h2><small>${list.length}</small><a class="ibtn sec__link" href="#/plugins/s/${key}" title="Все ${title.toLowerCase()}" aria-label="Открыть подборку «${title}»">${ico("ext")}</a>${nav}</div>
+    <div class="grid">${shown.map(card).join("")}</div>${pages > 1 ? `<a class="sec__all" href="#/plugins/s/${key}">Все ${list.length} ${ico("right")}</a>` : ""}</section>`;
+}
+function vSet(key) {
+  const s = SETS[key];
+  if (!s) return vPage("__none__");
+  const list = s[1]().map(byId).filter(Boolean);
+  return `<nav class="crumbs"><a href="#/plugins">Плагины</a><span>/</span><span>${s[0]}</span></nav><div class="sec__h sec__h--page"><h1 class="h1">${s[0]}</h1><small>${list.length}</small></div><div class="grid">${list.map(card).join("")}</div>`;
+}
 function card(p) {
   const on = isOn(p), exp = isExp(p);
   const act = p.own ? "" : on ? `<button class="ibtn ${exp ? "" : "is-ok"}" data-open="${p.id}" title="${exp ? "Нужно переподключить" : "Подключён"}">${ico(exp ? "warn" : "check")}</button>` : `<button class="ibtn" data-connect="${p.id}" title="Подключить" aria-label="Подключить ${esc(p.name)}">${ico("plus")}</button>`;
@@ -287,7 +322,7 @@ const mob = () => matchMedia("(max-width: 1023px)").matches;
 
 /* ---------- действия ---------- */
 document.addEventListener("click", (e) => {
-  const t = e.target.closest("[data-act],[data-tab],[data-open],[data-connect],[data-prompt],[data-chat],[data-cat],[data-ovl],[data-chip],[data-demo] button");
+  const t = e.target.closest("[data-act],[data-page],[data-tab],[data-open],[data-connect],[data-prompt],[data-chat],[data-cat],[data-ovl],[data-chip],[data-demo] button");
   if (!t) { if (ui.drop) { document.querySelectorAll("#plusDrop,#catDrop,#pageDrop").forEach((b) => (b.innerHTML = "")); ui.drop = null; } return; }
   if (t.matches("[data-ovl]") && e.target === t) return closeLayer();
   if (t.closest("[data-demo]")) {
@@ -296,6 +331,7 @@ document.addEventListener("click", (e) => {
     if (g === "net") { S.net = t.dataset.v; ui.loaded = false; }
     save(); return route();
   }
+  if (t.dataset.page) { const k = t.dataset.page; ui.pg[k] = Math.max(0, (ui.pg[k] || 0) + +t.dataset.d); const s = document.querySelector(`[data-sec="${k}"]`); if (s) s.outerHTML = secHtml(k); sync(); return; }
   if (t.dataset.tab) { ui.tab = t.dataset.tab; return renderList(); }
   if (t.dataset.cat) { ui.cat = t.dataset.cat; ui.drop = null; document.getElementById("catDrop").innerHTML = ""; return renderList(); }
   if (t.dataset.connect) { e.stopPropagation(); const p = byId(t.dataset.connect); return connect(p, () => location.hash.startsWith("#/plugins/") ? route() : renderList()); }

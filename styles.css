@@ -254,3 +254,36 @@ i[data-ico] svg { width: 100%; height: 100%; }
   .mhead { top: 0; }
 }
 @keyframes up { from { transform: translateY(100%); } }
+
+/* 30.11: подборки по макету — заголовок, число, ↗ на страницу подборки, ‹ › листание по 8 */
+.sec__h h2 { font-size: 20px; font-weight: 500; }
+.sec__h--page { margin-bottom: 20px; }
+.sec__h--page small { font-size: 18px; }
+.sec__link { width: 32px; height: 32px; color: var(--muted); }
+.sec__link i { width: 20px; height: 20px; }
+.sec__nav { display: flex; gap: 4px; margin-left: auto; }
+.sec__nav .ibtn { width: 32px; height: 32px; color: var(--ink); }
+.sec__nav .ibtn[disabled] { opacity: 0.3; pointer-events: none; }
+.sec__all { display: none; }
+/* карточка: описание в одну строку с многоточием */
+.card { align-items: center; }
+.card__d { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; -webkit-line-clamp: unset; }
+.card > div:nth-child(2) { min-width: 0; }
+/* ДВ с мышью: «+» у карточки и листалка подборки — по наведению */
+@media (hover: hover) and (min-width: 1024px) {
+  .card .ibtn[data-connect] { opacity: 0; transition: opacity 0.15s; }
+  .card:hover .ibtn[data-connect], .card .ibtn[data-connect]:focus-visible { opacity: 1; }
+  .sec__nav, .sec__link { opacity: 0; transition: opacity 0.2s; }
+  .sec:hover .sec__nav, .sec:hover .sec__link, .sec:focus-within .sec__nav, .sec:focus-within .sec__link { opacity: 1; }
+}
+/* МВ: стрелок нет — 4 карточки и ссылка «Все N» */
+@media (max-width: 1023px) {
+  .sec__nav { display: none; }
+  .sec .grid > .card:nth-child(n + 5) { display: none; }
+  .sec__all { display: inline-flex; align-items: center; gap: 2px; margin-top: 10px; color: var(--accent); font-weight: 500; }
+  .sec__all i { width: 18px; height: 18px; }
+}
+/* колонки не растягиваются длинным описанием в одну строку */
+.grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.card { min-width: 0; }
+@media (max-width: 1023px) { .grid { grid-template-columns: minmax(0, 1fr); } }

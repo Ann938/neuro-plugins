@@ -68,7 +68,7 @@ const fresh = () => ({ connected: ["typograf", "calendar"], expired: ["calendar"
 let S = fresh();
 try { const s = JSON.parse(localStorage.getItem(KEY) || "null"); if (s) S = { ...fresh(), ...s }; } catch (e) {}
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
-const ui = { tab: "all", cat: "all", q: "", pg: 0, loading: {}, drop: null, added: null, mcp: { url: "", st: "form" } };
+const ui = { tab: "all", cat: "all", q: "", pg: 0, loading: {}, justOn: {}, drop: null, added: null, mcp: { url: "", st: "form" } };
 
 const all = () => [...PLUGINS, ...S.own];
 const byId = (id) => all().find((p) => p.id === id);
@@ -181,7 +181,9 @@ function card(p, conn) {
   // не подключён — «+» (на ДВ по наведению); идёт подключение — крутилка; подключён — ✓, по наведению «⋯»
   let act;
   if (ui.loading[p.id]) act = `<span class="spin"></span>`;
-  else if (isOn(p)) act = `<span class="ok">${ico("check")}</span><button class="ibtn more" data-cardmenu="${p.id}" aria-label="Действия: ${esc(p.name)}">${ico("more")}</button><div class="card__menu"></div>`;
+  // только что подключён — ✓, пока висит плашка «Плагин … подключен»; после неё — «⋯»
+  else if (ui.justOn[p.id]) act = `<span class="ok">${ico("check")}</span>`;
+  else if (isOn(p)) act = `<button class="ibtn more" data-cardmenu="${p.id}" aria-label="Действия: ${esc(p.name)}">${ico("more")}</button><div class="card__menu"></div>`;
   else act = `<button class="ibtn" data-connect="${p.id}" aria-label="Подключить ${esc(p.name)}">${ico("plus")}</button>`;
   return `<article class="card" data-open="${p.id}">${icon(p)}<div class="card__b"><div class="card__t">${esc(p.name)}</div><div class="card__d">${esc(conn && p.connD ? p.connD : p.d)}</div></div><div class="card__act">${act}</div></article>`;
 }
@@ -284,9 +286,12 @@ function toast(text, opt = {}) {
   el.innerHTML = `<span>${esc(text)}</span>${opt.act ? `<button data-toast="${opt.act[1]}" data-id="${opt.id || ""}">${opt.act[0]}</button>` : ""}`;
   requestAnimationFrame(() => el.classList.add("is-on"));
   clearTimeout(toastT);
-  toastT = setTimeout(() => el.classList.remove("is-on"), opt.act ? 5000 : 2800);
+  if (toastHide) { const f = toastHide; toastHide = null; f(); }
+  toastHide = opt.onHide || null;
+  toastT = setTimeout(hideToast, opt.act ? 5000 : 2800);
 }
-const hideToast = () => document.getElementById("toast").classList.remove("is-on");
+let toastHide = null;
+function hideToast() { clearTimeout(toastT); document.getElementById("toast").classList.remove("is-on"); if (toastHide) { const f = toastHide; toastHide = null; f(); } }
 
 /* подключение из каталога: окно с описанием доступа (для плагинов с аккаунтом) → крутилка в карточке → плашка */
 function connectFromCatalog(p) {
@@ -303,8 +308,9 @@ function runConnect(p) {
     delete ui.loading[p.id];
     if (p.failOnce && !S.failed.includes(p.id)) { S.failed.push(p.id); save(); renderListSafe(); return toast(`Плагин ${p.name} не подключен, попробуйте еще раз`, { err: true, act: ["Повторить", "retry"], id: p.id }); }
     if (!S.connected.includes(p.id)) S.connected.push(p.id);
-    S.expired = S.expired.filter((x) => x !== p.id); save(); renderListSafe();
-    toast(`Плагин ${p.name} подключен`, { act: ["Попробовать", "try"], id: p.id });
+    S.expired = S.expired.filter((x) => x !== p.id); save();
+    ui.justOn[p.id] = true; renderListSafe();
+    toast(`Плагин ${p.name} подключен`, { act: ["Попробовать", "try"], id: p.id, onHide: () => { delete ui.justOn[p.id]; renderListSafe(); } });
   }, 1300);
 }
 const renderListSafe = () => { if (document.getElementById("list")) renderList(); else if (location.hash.startsWith("#/plugins/s/")) route(); };

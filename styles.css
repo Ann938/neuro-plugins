@@ -308,3 +308,7 @@ i[data-ico] svg { width: 100%; height: 100%; }
   .card:has(.card__menu .drop) .ibtn[data-cardmenu] { background: var(--btn-2); }
 }
 .drop .ico-row i { color: var(--soft); }
+/* листание по 8: место под 4 ряда всегда, чтобы блок не прыгал на последней странице */
+@media (min-width: 1024px) { .grid--paged { grid-template-rows: repeat(4, 74px); } }
+.grid--paged .card { height: 74px; }
+@media (max-width: 1023px) { .sec .sec__nav { display: none; } .grid--paged { grid-template-rows: none; } }

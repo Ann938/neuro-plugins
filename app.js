@@ -182,7 +182,8 @@ function renderList() {
     return;
   }
   if (!q && ui.cat === "all") {
-    box.innerHTML = themeHtml() + ["connectors", "pikabu", "more", "own"].map(secHtml).join("");
+    // 30.11: листание по 8 внутри подборки, высота блока постоянная (темы-переключатель отменён)
+    box.innerHTML = ["popular", "connectors", "pikabu", "more", "own"].map(secHtml).join("");
     return;
   }
   box.innerHTML = items.length ? `<div class="sec__h">${q ? "Найдено" : esc(ui.cat)} <small>${items.length}</small></div><div class="grid">${items.map(card).join("")}</div>` : emptySearch();
@@ -195,10 +196,12 @@ function secHtml(key) {
   if (!list.length) return "";
   const pages = Math.ceil(list.length / PER);
   const pg = Math.min(ui.pg[key] || 0, pages - 1);
-  const shown = list.slice(pg * PER, pg * PER + PER);
-  const nav = pages > 1 ? `<div class="sec__nav"><button class="ibtn" data-page="${key}" data-d="-1" ${pg === 0 ? "disabled" : ""} aria-label="Назад">${ico("left")}</button><button class="ibtn" data-page="${key}" data-d="1" ${pg === pages - 1 ? "disabled" : ""} aria-label="Дальше">${ico("right")}</button></div>` : "";
+  // всегда ровно 8: последняя страница — последние 8 плагинов подборки, без пустот
+  const start = Math.min(pg * PER, Math.max(0, list.length - PER));
+  const shown = list.slice(start, start + PER);
+  const nav = pages > 1 ? `<div class="sec__nav"><span class="sec__pos">${pg + 1} / ${pages}</span><button class="ibtn" data-page="${key}" data-d="-1" ${pg === 0 ? "disabled" : ""} aria-label="Назад">${ico("left")}</button><button class="ibtn" data-page="${key}" data-d="1" ${pg === pages - 1 ? "disabled" : ""} aria-label="Дальше">${ico("right")}</button></div>` : "";
   return `<section class="sec" data-sec="${key}"><div class="sec__h"><h2>${title}</h2><small>${list.length}</small><a class="ibtn sec__link" href="#/plugins/s/${key}" title="Все ${title.toLowerCase()}" aria-label="Открыть подборку «${title}»">${ico("ext")}</a>${nav}</div>
-    <div class="grid">${shown.map(card).join("")}</div>${pages > 1 ? `<a class="sec__all" href="#/plugins/s/${key}">Все ${list.length} ${ico("right")}</a>` : ""}</section>`;
+    <div class="grid${pages > 1 ? " grid--paged" : ""}">${shown.map(card).join("")}</div>${pages > 1 ? `<a class="sec__all" href="#/plugins/s/${key}">Все ${list.length} ${ico("right")}</a>` : ""}</section>`;
 }
 function themeHtml() {
   const i = ui.theme || 0, key = THEMES[i];
@@ -361,7 +364,7 @@ document.addEventListener("click", (e) => {
     return dropMenu("cm-on", items, "drop--right" + (mob() ? " as-sheet" : ""));
   }
   if (t.dataset.theme) { ui.theme = Math.min(THEMES.length - 1, Math.max(0, (ui.theme || 0) + +t.dataset.theme)); const s = document.querySelector('[data-sec="theme"]'); if (s) { s.outerHTML = themeHtml(); document.querySelector('[data-sec="theme"]').classList.add("is-hover"); } sync(); return; }
-  if (t.dataset.page) { const k = t.dataset.page; ui.pg[k] = Math.max(0, (ui.pg[k] || 0) + +t.dataset.d); const s = document.querySelector(`[data-sec="${k}"]`); if (s) s.outerHTML = secHtml(k); sync(); return; }
+  if (t.dataset.page) { const k = t.dataset.page; ui.pg[k] = Math.max(0, (ui.pg[k] || 0) + +t.dataset.d); const s = document.querySelector(`[data-sec="${k}"]`); if (s) { s.outerHTML = secHtml(k); document.querySelector(`[data-sec="${k}"]`).classList.add("is-hover"); } sync(); return; }
   if (t.dataset.tab) { ui.tab = t.dataset.tab; return renderList(); }
   if (t.dataset.cat) { ui.cat = t.dataset.cat; ui.drop = null; document.getElementById("catDrop").innerHTML = ""; return renderList(); }
   if (t.dataset.connect) { e.stopPropagation(); const p = byId(t.dataset.connect); return connect(p, () => location.hash.startsWith("#/plugins/") ? route() : renderList()); }

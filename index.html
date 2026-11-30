@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="robots" content="noindex" />
+  <title>Плагины · Пикабу Нейро — прототип</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- панель прототипа: не часть интерфейса -->
+  <div class="demo">
+    <div class="demo__row">
+      <b class="demo__title">Прототип «Плагины»</b>
+      <div class="demo__group" data-demo="auth">
+        <button data-v="guest">Гость</button>
+        <button data-v="user">Вошёл</button>
+      </div>
+      <div class="demo__group" data-demo="net">
+        <button data-v="ok">Каталог грузится</button>
+        <button data-v="fail">Ошибка загрузки</button>
+      </div>
+      <button class="demo__reset" data-act="reset">Сбросить всё</button>
+    </div>
+  </div>
+
+  <div class="app">
+    <aside class="side" id="side"></aside>
+    <div class="scrim" data-act="close-side"></div>
+    <header class="mhead">
+      <button class="ibtn" data-act="open-side" aria-label="Меню"><i data-ico="menu"></i></button>
+      <a href="#/plugins" class="logo"><img src="assets/happy.svg" alt="" /><span>пикабу<b>НЕЙРО</b></span></a>
+    </header>
+    <main class="main" id="main"></main>
+  </div>
+
+  <div id="layer"></div>
+  <div class="toast" id="toast"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>

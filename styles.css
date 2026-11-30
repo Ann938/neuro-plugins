@@ -316,3 +316,10 @@ i[data-ico] svg { width: 100%; height: 100%; }
 /* подключённый: «⋯» видно всегда (✓ — только пока висит плашка «подключен») */
 @media (hover: hover) and (min-width: 1024px) { .card .more { opacity: 1; } }
 .card__act > .ok { opacity: 1 !important; display: block !important; }
+/* «⋯» у подключённого: на ДВ только при наведении на карточку, без фона; фон — при наведении на саму кнопку или открытом меню */
+.card__act .more { background: none; color: var(--ink); }
+.card__act .more:hover, .card:has(.card__menu .drop) .card__act .more { background: #252b63; }
+@media (hover: hover) and (min-width: 1024px) {
+  .card .more { opacity: 0; }
+  .card:hover .more, .card:has(.card__menu .drop) .more, .card .more:focus-visible { opacity: 1; }
+}

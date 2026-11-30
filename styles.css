@@ -297,3 +297,14 @@ i[data-ico] svg { width: 100%; height: 100%; }
 .card__menu .drop { top: 6px; }
 .card__act { z-index: 2; }
 .card:has(.card__menu .drop) { z-index: 20; }
+/* уведомление — как в макете: синяя плашка сверху по центру */
+.toast { top: 60px; bottom: auto; transform: translate(-50%, -12px); padding: 10px 18px; border-radius: 100px; background: var(--btn); border: 0; font-weight: 500; }
+.toast.is-on { transform: translate(-50%, 0); }
+.toast i { display: none; }
+/* ДВ с мышью: «⋯» у подключённого тоже по наведению (и пока открыто меню) */
+@media (hover: hover) and (min-width: 1024px) {
+  .card .ibtn[data-cardmenu] { opacity: 0; transition: opacity 0.15s; }
+  .card:hover .ibtn[data-cardmenu], .card .ibtn[data-cardmenu]:focus-visible, .card:has(.card__menu .drop) .ibtn[data-cardmenu] { opacity: 1; }
+  .card:has(.card__menu .drop) .ibtn[data-cardmenu] { background: var(--btn-2); }
+}
+.drop .ico-row i { color: var(--soft); }

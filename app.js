@@ -26,6 +26,7 @@ const P = {
   warn: '<path d="M12 4 2.5 20h19z"/><path d="M12 10v4.5M12 17.2h.01"/>',
   trash: '<path d="M5 7h14M10 4h4M7 7l1 13h8l1-13"/>',
   off: '<circle cx="12" cy="12" r="8.5"/><path d="m6 6 12 12"/>',
+  cancel: '<circle cx="12" cy="12" r="8.5"/><path d="m9 9 6 6M15 9l-6 6"/>',
   send: '<path d="M5 12h13M13 6l6 6-6 6"/>',
   server: '<rect x="4" y="4" width="16" height="7" rx="2"/><rect x="4" y="13" width="16" height="7" rx="2"/><path d="M8 7.5h.01M8 16.5h.01"/>',
   gear: '<circle cx="12" cy="12" r="3"/><path d="M12 3v2.5M12 18.5V21M3 12h2.5M18.5 12H21M5.6 5.6l1.8 1.8M16.6 16.6l1.8 1.8M5.6 18.4l1.8-1.8M16.6 7.4l1.8-1.8"/>',
@@ -213,6 +214,12 @@ function vSet(key) {
   const list = s[1]().map(byId).filter(Boolean);
   return `<nav class="crumbs"><a href="#/plugins">Плагины</a><span>/</span><span>${s[0]}</span></nav><div class="sec__h sec__h--page"><h1 class="h1">${s[0]}</h1><small>${list.length}</small></div><div class="grid">${list.map(card).join("")}</div>`;
 }
+function menuItems(p) {
+  const exp = isExp(p);
+  return (exp ? `<button class="ico-row" data-connect="${p.id}">${ico("chat")}Попробовать сейчас</button>` : `<button class="ico-row" data-chat="${p.id}">${ico("chat")}Попробовать сейчас</button>`) +
+    `<button class="ico-row" data-open="${p.id}">${ico("gear")}Настройки</button>` +
+    `<button class="ico-row danger" data-act="do-off" data-id="${p.id}">${ico("cancel")}Отключить</button>`;
+}
 function card(p) {
   const on = isOn(p), exp = isExp(p);
   // 30.11: подключённый (и свой) — «⋯» с меню, как в макете; не подключён — «+». Бейджей нет.
@@ -345,10 +352,8 @@ document.addEventListener("click", (e) => {
   }
   if (t.dataset.cardmenu) {
     e.stopPropagation(); const p = byId(t.dataset.cardmenu); const exp = isExp(p);
-    const items = `<button class="ico-row" data-chat="${p.id}">${ico("chat")}Попробовать в чате</button>` +
-      (exp ? `<button class="ico-row" data-connect="${p.id}">${ico("warn")}Переподключить</button>` : "") +
-      `<button class="ico-row" data-open="${p.id}">${ico("file")}Открыть страницу</button>` +
-      (p.own ? `<button class="ico-row danger" data-act="ask-remove" data-id="${p.id}">${ico("trash")}Удалить</button>` : `<button class="ico-row danger" data-act="ask-off" data-id="${p.id}">${ico("off")}Отключить</button>`);
+    // меню строго по макету (Figma 91:5788): Попробовать сейчас · Настройки · Отключить
+    const items = menuItems(p);
     const box = t.nextElementSibling; const wasOpen = ui.drop === "cm-on" && box.id === "cm-on";
     document.querySelectorAll(".card__menu").forEach((m) => { m.removeAttribute("id"); m.innerHTML = ""; });
     if (wasOpen) { ui.drop = null; return; }
@@ -387,14 +392,15 @@ document.addEventListener("click", (e) => {
   if (a === "retry") { S.net = "ok"; ui.loaded = false; save(); return route(); }
   if (a === "page-menu") {
     const id = location.hash.split("/")[2]; const p = byId(id);
-    return dropMenu("pageDrop", p.own ? `<button class="ico-row danger" data-act="ask-remove" data-id="${p.id}">${ico("trash")}Удалить плагин</button>` : `<button class="ico-row" data-act="soon">${ico("gear")}Настройки доступа</button><button class="ico-row danger" data-act="ask-off" data-id="${p.id}">${ico("off")}Отключить</button>`, "drop--right" + (mob() ? " as-sheet" : ""));
+    return dropMenu("pageDrop", menuItems(p).replace(`data-open="${p.id}"`, 'data-act="soon"'), "drop--right" + (mob() ? " as-sheet" : ""));
   }
   if (a === "ask-off" || a === "ask-remove") {
     const id = t.dataset.id || location.hash.split("/")[2]; const p = byId(id); const rm = a === "ask-remove";
     return modal(`<div class="modal__h"><h3>${rm ? "Удалить" : "Отключить"} ${esc(p.name)}?</h3></div><p style="color:var(--muted)">${rm ? `«${esc(p.name)}» исчезнет из «Моих плагинов» и станет недоступен в чате. Сервер можно будет подключить снова.` : "Нейро перестанет пользоваться этим сервисом в чатах. Подключить снова можно в любой момент."}</p>
       <div class="modal__btns"><button class="btn btn--danger" data-act="${rm ? "do-remove" : "do-off"}" data-id="${p.id}">${rm ? "Удалить" : "Отключить"}</button><button class="btn btn--2" data-act="close">Отмена</button></div>`);
   }
-  if (a === "do-off") { const id = t.dataset.id; S.connected = S.connected.filter((x) => x !== id); S.expired = S.expired.filter((x) => x !== id); save(); closeLayer(); if (document.getElementById("list")) renderList(); else route(); return toast(`${byId(id).name} отключён`); }
+  // по макету (Figma 91:6649): «Отключить» срабатывает сразу, сверху плашка «Плагин … отключен»
+  if (a === "do-off") { const id = t.dataset.id; const n = byId(id).name; S.connected = S.connected.filter((x) => x !== id); S.expired = S.expired.filter((x) => x !== id); S.own = S.own.filter((x) => x.id !== id); save(); closeLayer(); ui.drop = null; if (document.getElementById("list")) renderList(); else if (location.hash.includes(id) && !byId(id)) go("/plugins"); else route(); return toast(`Плагин ${n} отключен`); }
   if (a === "do-remove") { const id = t.dataset.id; const n = byId(id).name; S.own = S.own.filter((x) => x.id !== id); save(); closeLayer(); go("/plugins"); ui.tab = "my"; return toast(`${n} удалён`); }
   if (a === "mcp-check") {
     const url = document.getElementById("mcpUrl").value.trim(); ui.mcp.url = url;

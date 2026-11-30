@@ -168,7 +168,7 @@ function renderList() {
 function syncSearch() {
   const w = document.getElementById("catWrap"); if (!w) return;
   const active = ui.qFocus || !!ui.q.trim();
-  w.hidden = active && !mob(); // на МВ «Все категории» при поиске остаются (191:16948)
+  w.hidden = false; // 30.11: фильтр категорий при поиске НЕ прячем (в макете его удалили случайно)
   document.querySelector(".search").classList.toggle("is-active", active);
 }
 const notFound = () => `<div class="empty"><img src="assets/sad.svg" alt="" /><h3>Плагин не найден</h3><p>Попробуйте изменить запрос.</p></div>`;

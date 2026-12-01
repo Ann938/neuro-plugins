@@ -439,7 +439,8 @@ document.addEventListener("click", (e) => {
   if (a === "perms-save") { closeLayer(); return toast("Разрешения сохранены"); }
   if (a === "login") { S.auth = "user"; save(); closeLayer(); const f = afterLogin; afterLogin = null; demoBar(); if (f) f(); else route(); return; }
   if (a === "chat-plugins") return openChatPlugins();
-  if (a === "plus") { if (needLogin(() => go("/plugins"))) return; return openDrop(document.getElementById("plusDrop"), "plus", `<button data-act="mcp">${ico("plus")}Подключить MCP-сервер</button>`); }
+  // «+» сразу ведёт на страницу «Подключить MCP-сервер» (макет 221:8782 → 221:8985), без меню
+  if (a === "plus") { const open = () => { ui.mcp = { name: "", url: "", st: "form" }; go("/plugins/mcp"); }; if (needLogin(open)) return; return open(); }
   if (a === "mcp") { ui.mcp = { name: "", url: "", st: "form" }; return go("/plugins/mcp"); }
   if (a === "cats") {
     const counts = (c) => (c === "all" ? all().length : all().filter((p) => (c === "Свои плагины" ? p.own : p.cat === c)).length);

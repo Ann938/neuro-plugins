@@ -28,6 +28,9 @@ const P = {
   mic: '<rect x="9" y="3.5" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v2.5"/>',
   sliders: '<path d="M6 4v16M12 4v16M18 4v16"/><circle cx="6" cy="9" r="2" fill="#05071a"/><circle cx="12" cy="15" r="2" fill="#05071a"/><circle cx="18" cy="8" r="2" fill="#05071a"/>',
   send: '<path d="M5 12h13M13 6l6 6-6 6"/>',
+  shield: '<path d="M12 3.5 5 6v5.5c0 4.2 3 7.6 7 9 4-1.4 7-4.8 7-9V6z"/><path d="m9 12 2.2 2.2L15.5 10"/>',
+  upright: '<path d="M8 16 16 8M9.5 8H16v6.5"/>',
+  trash: '<path d="M5 7h14M10 7V5h4v2M7 7l1 12.5h8L17 7"/>',
 };
 const ico = (n) => `<i data-ico="${n}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${P[n] || ""}</svg></i>`;
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
@@ -63,12 +66,13 @@ const POPULAR = ["razbor-posta", "poisk-pikabu", "typograf", "google-drive", "ya
 const PER = 8;
 
 /* ---------- состояние ---------- */
-const KEY = "neuro-plugins-v3";
-const fresh = () => ({ connected: ["typograf", "calendar"], expired: ["calendar"], own: [], failed: [] });
+const KEY = "neuro-plugins-v4";
+const fresh = () => ({ auth: "user", connected: ["typograf", "calendar"], expired: ["calendar"], own: [], failed: [] });
 let S = fresh();
 try { const s = JSON.parse(localStorage.getItem(KEY) || "null"); if (s) S = { ...fresh(), ...s }; } catch (e) {}
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
-const ui = { tab: "all", cat: "all", q: "", pg: 0, loading: {}, justOn: {}, drop: null, added: null, mcp: { url: "", st: "form" } };
+const ui = { tab: "all", cat: "all", q: "", pg: 0, loading: {}, justOn: {}, drop: null, added: null, mcp: { name: "", url: "", st: "form" }, pq: "" };
+const guest = () => S.auth !== "user";
 
 const all = () => [...PLUGINS, ...S.own];
 const byId = (id) => all().find((p) => p.id === id);
@@ -85,13 +89,14 @@ function route() {
   const params = new URLSearchParams(qs || "");
   closeLayer(); closeDrops();
   document.querySelector(".app").classList.remove("side-open");
+  demoBar(parts);
   renderSide(parts[0]);
   const m = document.getElementById("main");
   if (parts[0] === "chat") m.innerHTML = vChat(params);
   else if (parts[0] === "plugins" && parts[1] === "mcp") m.innerHTML = vMcp();
   else if (parts[0] === "plugins" && parts[1] === "s" && parts[2] === "popular") m.innerHTML = vSet();
   else if (parts[0] === "plugins" && parts[1]) m.innerHTML = vPage(decodeURIComponent(parts[1]));
-  else { m.innerHTML = vCatalog(); bootCatalog(); }
+  else { if (params.get("tab") === "my") ui.tab = "my"; m.innerHTML = vCatalog(); bootCatalog(); }
   window.scrollTo(0, 0);
   sync();
 }
@@ -178,7 +183,8 @@ function popularHtml() {
   const pg = Math.min(ui.pg, pages - 1);
   const start = Math.min(pg * PER, list.length - PER); // всегда 8 — блок не прыгает
   const desktop = !matchMedia("(max-width: 1023px)").matches;
-  const shown = desktop ? list.slice(start, start + PER) : list;
+  // МВ (макет 183:8999 + комментарий): вертикальный список, 8 популярных, остальное — по ↗
+  const shown = desktop ? list.slice(start, start + PER) : list.slice(0, PER);
   return `<section class="sec sec--pop" data-sec="popular"><div class="sec__h"><h2>Популярные плагины</h2><small>${list.length}</small>
     <a class="ibtn sec__link" href="#/plugins/s/popular" title="Все популярные плагины" aria-label="Открыть все популярные плагины">${ico("ext")}</a>
     <div class="sec__nav"><button class="ibtn" data-page="-1" ${pg === 0 ? "disabled" : ""} aria-label="Назад">${ico("left")}</button><button class="ibtn" data-page="1" ${pg === pages - 1 ? "disabled" : ""} aria-label="Дальше">${ico("right")}</button></div></div>
@@ -197,25 +203,26 @@ function card(p, conn) {
 }
 function vSet() {
   const list = POPULAR.map(byId);
-  return `<div class="wrap"><nav class="crumbs"><a href="#/plugins">Плагины</a><span>/</span><span>Популярные плагины</span></nav><div class="sec__h"><h1 class="h1">Популярные плагины</h1><small>${list.length}</small></div><div class="grid">${list.map((p) => card(p)).join("")}</div></div>`;
+  return `<div class="wrap">${crumbs([["Плагины", "#/plugins"], ["Популярные плагины"]])}<div class="sec__h"><h1 class="h1">Популярные плагины</h1><small>${list.length}</small></div><div class="grid">${list.map((p) => card(p)).join("")}</div></div>`;
 }
 
 /* ---------- страница плагина ---------- */
 function vPage(id) {
   const p = byId(id);
   if (p && p.own) return vOwn(p);
-  if (!p) return `<div class="narrow"><nav class="crumbs"><a href="#/plugins">Плагины</a><span>/</span><span>Не найден</span></nav><div class="empty"><img src="assets/sad.svg" alt="" /><h3>Плагин не найден</h3><p>Возможно, его убрали из каталога или в ссылке ошибка.</p><a class="btn btn--s" href="#/plugins">Все плагины</a></div></div>`;
+  if (!p) return `<div class="narrow">${crumbs([["Плагины", "#/plugins"], ["Не найден"]])}<div class="empty"><img src="assets/sad.svg" alt="" /><h3>Плагин не найден</h3><p>Возможно, его убрали из каталога или в ссылке ошибка.</p><a class="btn btn--s" href="#/plugins">Все плагины</a></div></div>`;
   const on = isOn(p), exp = isExp(p);
-  const act = !on ? `<button class="btn btn--s" data-page-connect="${p.id}">Подключить</button>`
-    : exp ? `<button class="ibtn more" data-act="page-menu" aria-label="Ещё">${ico("more")}</button><button class="btn btn--s" data-page-connect="${p.id}">Переподключить</button>`
-    : `<button class="ibtn more" data-act="page-menu" aria-label="Ещё">${ico("more")}</button><button class="btn btn--s" data-try="${p.id}">Попробовать</button>`;
+  const spin = ui.loading[p.id] ? ' disabled><span class="spin"></span' : "";
+  const more = `<button class="ibtn more" data-act="page-menu" aria-label="Ещё">${ico("more")}</button>`;
+  const act = !on ? `<button class="btn" data-page-connect="${p.id}"${spin || ">Подключить"}</button>`
+    : exp ? `${more}<button class="btn" data-page-connect="${p.id}"${spin || ">Переподключить"}</button>`
+    : `${more}<button class="btn" data-try="${p.id}">Попробовать</button>`;
   const info = [["Разработчик", p.dev], ["Провайдер данных", p.prov], ["Категория", p.cat], ["Доступ", p.access], ["Служба поддержки", p.support], ["Версия", p.ver]];
   return `<div class="narrow">
-  <nav class="crumbs"><a href="#/plugins">Плагины</a><span>/</span><span>${esc(p.name)}</span></nav>
-  <div class="phead">${icon(p, "pi--l")}<div><h1>${esc(p.name)}</h1></div><p class="phead__d">${esc(p.d)}</p><div class="phead__act">${act}<div class="dropbox" id="pageDrop"></div></div></div>
+  ${crumbs([["Плагины", "#/plugins"], [p.name]])}
+  <div class="phead">${icon(p, "pi--l")}<div class="phead__t"><h1>${esc(p.name)}</h1></div><p class="phead__d">${esc(p.d)}</p><div class="phead__act">${act}<div class="dropbox" id="pageDrop"></div></div></div>
   ${exp ? `<div class="warn">${ico("warn")}<span>Доступ к сервису «${esc(p.name)}» истёк. Переподключите плагин — без этого Нейро не сможет им пользоваться.</span></div>` : ""}
-  <section class="banner"><img src="assets/happy.svg" alt="" /><h2>${esc(p.bt)}</h2>
-    <div class="prompts">${p.q.map((t, i) => `<button class="prompt" data-prompt="${p.id}" data-i="${i}"><span>${esc(t)}</span>${ico("right")}</button>`).join("")}</div></section>
+  ${banner(p)}
   ${on && p.acc && !exp ? `<div class="blk"><h3>Подключённый аккаунт</h3><a class="mail">anna@example.com</a></div>` : ""}
   <div class="blk"><h3>О плагине</h3><p>${esc(p.long || p.d)}</p></div>
   <div class="blk"><h3>Доступ к данным</h3><p>${esc(p.dataAccess)}</p></div>
@@ -224,34 +231,42 @@ function vPage(id) {
   <div class="blk"><h3>Информация</h3><dl class="info">${info.map(([t, v]) => `<div><dt>${t}</dt><dd>${esc(v)}</dd></div>`).join("")}</dl></div>
   </div>`;
 }
-// свой MCP после подключения — как в макете (183:12038)
+const crumbs = (items) => `<nav class="crumbs">${items.map(([t, h]) => (h ? `<a href="${h}">${esc(t)}</a>` : `<span>${esc(t)}</span>`)).join('<i class="crumbs__sl">/</i>')}</nav>`;
+const banner = (p) => `<section class="banner"><div class="banner__m"><img src="assets/happy.svg" alt="" /></div><h2>${esc(p.bt)}</h2>
+    <div class="prompts">${p.q.map((t, i) => `<button class="prompt" data-prompt="${p.id}" data-i="${i}"><span>${esc(t)}</span>${ico("right")}</button>`).join("")}</div></section>`;
+// свой MCP после подключения — по макету 225:8478 / 225:8630 (МВ), удаление — 215:24312
 function vOwn(p) {
-  return `<div class="narrow own"><a class="back" href="#/plugins">${ico("back")}Все плагины</a>
-    <h1 class="h1" style="margin-bottom:22px">${esc(p.name)}</h1><p class="own-sub">Пользовательский плагин · подключён</p>
+  return `<div class="narrow">
+    ${crumbs([["Мои плагины", "#/plugins?tab=my"], [p.name]])}
+    <div class="phead">${icon(p, "pi--l")}<div class="phead__t"><h1>${esc(p.name)}</h1><small>Свой MCP-сервер · Подключён</small></div>
+      <div class="phead__act"><button class="ibtn more" data-act="page-menu" aria-label="Ещё">${ico("more")}</button><button class="btn" data-try="${p.id}">Попробовать</button><div class="dropbox" id="pageDrop"></div></div></div>
+    ${banner(p)}
+    <div class="blk"><h3>Подключение</h3><dl class="info info--2"><div><dt>Адрес MCP-сервера</dt><dd>${esc(p.url)}</dd></div><div><dt>Авторизация</dt><dd>OAuth</dd></div></dl></div>
     <div class="blk"><h3>О плагине</h3><p>${esc(p.d)}</p></div>
-    <div class="blk"><h3>Адрес MCP-сервера</h3><p>${esc(p.url)}</p></div>
-    <div class="blk"><h3>Доступ к данным</h3><p>Поиск и чтение документов, доступных этому серверу. Состав данных зависит от инструментов сервера.</p></div>
-    <div class="row"><button class="btn btn--s" data-try="${p.id}">Открыть в чате</button><button class="btn btn--s btn--2" data-act="ask-remove" data-id="${p.id}">Удалить плагин</button></div></div>`;
+    <div class="blk"><h3>Доступ к данным</h3><p>Нейро ищет и читает документы, к которым подключённому аккаунту выдан доступ в сервисе.</p></div>
+    <div class="blk"><h3>Инструменты</h3><p>Поиск документов · находит материалы по запросу.\nЧтение документов · открывает содержимое найденных материалов.</p></div>
+    <div class="blk"><button class="btn btn--line-red" data-act="ask-remove" data-id="${p.id}">Удалить</button></div></div>`;
 }
 
 /* ---------- свой MCP-сервер (шаги по макету) ---------- */
+// по макету 221:8985 … 215:22470: название + адрес, «Подключить» активна, когда оба поля заполнены.
+// Ошибки: сервер недоступен — красным под адресом; не удалось войти (OAuth) — красная плашка сверху;
+// сервер уже есть — синяя плашка сверху и кнопка «Открыть плагин»
 function vMcp() {
   const m = ui.mcp;
-  const backLink = `<a class="back" href="#/plugins">${ico("back")}Все плагины</a>`;
-  if (m.st === "preview" || m.st === "connecting" || m.st === "connect-fail") {
-    return `<div class="wrap">${backLink}<div class="form"><h1 class="h1">Проверьте данные плагина</h1><p>Так плагин будет выглядеть в «Моих плагинах».</p>
-      <div class="okbar">Сервер доступен</div>
-      <div class="pcard"><img class="pi" src="assets/p/mcp.svg" alt="" /><div><b>База команды</b><span>Ищет документы команды и кратко пересказывает найденное.</span></div></div>
-      <div class="kv"><span>Сервер</span>${esc(m.url)}</div>
-      ${m.st === "connecting" ? `<div class="hint">Подключаем плагин…</div>` : m.st === "connect-fail" ? `<div class="hint hint--err">Не удалось подключить плагин. Попробуйте ещё раз.</div>` : ""}
-      <div class="row"><button class="btn btn--s" data-act="mcp-connect" ${m.st === "connecting" ? "disabled" : ""}>${m.st === "connecting" ? '<span class="spin"></span>' : m.st === "connect-fail" ? "Повторить" : "Подключить"}</button><button class="btn btn--s btn--2" data-act="mcp-back">Назад</button></div></div></div>`;
-  }
-  const err = { bad: "Введите полный адрес сервера, например https://mcp.example.com/mcp", fail: "Не удалось подключиться к серверу. Проверьте адрес или попробуйте ещё раз.", dup: "" }[m.st];
-  const dup = m.st === "dup";
-  return `<div class="wrap">${backLink}<div class="form"><h1 class="h1">Подключить MCP-сервер</h1><p>Введите адрес своего MCP-сервера.</p>
-    <div class="field ${err ? "is-err" : ""}"><label for="mcpUrl">Адрес MCP-сервера</label><input id="mcpUrl" placeholder="Например, https://mcp.example.com/mcp" value="${esc(m.url)}" ${m.st === "check" ? "disabled" : ""} />
-    ${m.st === "check" ? `<div class="hint">Проверяем, доступен ли сервер…</div>` : err ? `<div class="hint hint--err">${err}</div>` : dup ? `<div class="hint">Этот сервер уже подключён. Плагин доступен в «Моих плагинах».</div>` : `<div class="hint">Для проверки ошибки введите адрес со словом «error».</div>`}</div>
-    <div class="row">${dup ? `<button class="btn btn--s" data-act="to-my">Мои плагины</button>` : `<button class="btn btn--s" data-act="mcp-check" id="mcpGo" ${m.st === "check" || !m.url ? "disabled" : ""}>${m.st === "check" ? '<span class="spin"></span>' : m.st === "fail" ? "Повторить" : "Проверить сервер"}</button>`}<a class="btn btn--s btn--2" href="#/plugins">Отмена</a></div></div></div>`;
+  const busy = m.st === "check";
+  const dupP = m.st === "dup" ? S.own.find((o) => o.url === m.url.trim()) : null;
+  const ready = m.name.trim() && m.url.trim();
+  return `<div class="wrap"><div class="form">
+    <a class="back" href="#/plugins">${ico("back")}Плагины</a>
+    <div class="form__h"><h1 class="h1">Подключить MCP-сервер</h1><p>Введите название и адрес MCP-сервера с поддержкой OAuth. Подключайте только доверенные серверы: они смогут получать запросы Нейро и обращаться к данным, к которым вы дадите доступ.</p></div>
+    <div class="fields">
+      <input class="inp" id="mcpName" placeholder="Название" value="${esc(m.name)}" ${busy ? "disabled" : ""} autocomplete="off" />
+      <div class="field ${m.st === "fail" ? "is-err" : ""}"><input class="inp" id="mcpUrl" placeholder="https://mcp.example.com/mcp" value="${esc(m.url)}" ${busy ? "disabled" : ""} autocomplete="off" />
+      ${m.st === "fail" ? `<div class="hint hint--err">Не удалось подключиться к серверу. Проверьте адрес и попробуйте ещё раз.</div>` : m.st === "bad" ? `<div class="hint hint--err">Введите полный адрес сервера, например https://mcp.example.com/mcp</div>` : ""}</div>
+    </div>
+    <div class="row">${dupP ? `<a class="btn" href="#/plugins/${dupP.id}">Открыть плагин</a>` : `<button class="btn" data-act="mcp-check" id="mcpGo" ${busy || !ready ? "disabled" : ""}>${busy ? '<span class="spin"></span>' : "Подключить"}</button>`}<a class="btn btn--2" href="#/plugins">Отмена</a></div>
+  </div></div>`;
 }
 
 /* ---------- чат (как в макете: «О чём сегодня поболтаем?», запрос подставляется в поле) ---------- */
@@ -263,10 +278,34 @@ function vChat(params) {
       <span id="tag">${p ? tagHtml(p) : ""}</span>
       <textarea id="ask" rows="1" placeholder="${p ? "" : "Спросить Пикабу Нейро…"}">${esc(q)}</textarea>
       <button class="ibtn" data-act="soon" aria-label="Настройки">${ico("sliders")}</button><button class="ibtn mic" data-act="send" aria-label="Отправить">${ico(q ? "send" : "mic")}</button></div>
-    <div class="quick"><a href="#/plugins">${ico("grid")}Плагины</a><a data-act="soon">${ico("image")}Создать изображение</a><a data-act="soon">${ico("video")}Сгенерировать видео</a><a data-act="soon">${ico("search")}Найти посты по теме</a></div></div>
+    <div class="quick"><div class="rel"><button class="quick__b" data-act="chat-plugins">${ico("grid")}Плагины</button><div class="dropbox" id="cpDrop"></div></div><a data-act="soon">${ico("image")}Создать изображение</a><a data-act="soon">${ico("video")}Сгенерировать видео</a><a data-act="soon">${ico("search")}Найти посты по теме</a></div></div>
     <div class="chat__msgs" id="msgs" hidden></div>
     <div class="chat__note">ИИ может ошибаться. Проверяйте важную информацию <span>Осталось 250</span></div></div>`;
 }
+// «Плагины» под полем чата — макет 209:9345 (есть подключённые: поиск + список) и 210:9233 (нет: популярные с «+»);
+// МВ — шторка 212:9055 / 212:9073. Внизу «Посмотреть все плагины ↗»
+function chatPluginsHtml() {
+  const mine = all().filter((p) => isOn(p) && !isExp(p));
+  const head = mob() ? `<div class="cp__h"><b>Плагины</b><button class="ibtn" data-act="close-drop" aria-label="Закрыть">${ico("x")}</button></div>` : "";
+  const foot = `<a class="cp__all" href="#/plugins">${mine.length ? ico("grid") : ""}<span>Посмотреть все плагины</span>${ico("upright")}</a>`;
+  if (!mine.length || guest()) {
+    const list = POPULAR.map(byId).filter((p) => !isOn(p)).slice(0, 5);
+    return head + list.map((p) => `<div class="cp__row"><button class="cp__pick" data-cp-connect="${p.id}">${icon(p, "pi--xs")}${esc(p.name)}</button>${ui.loading[p.id] ? '<span class="spin"></span>' : `<button class="ibtn cp__plus" data-cp-connect="${p.id}" aria-label="Подключить ${esc(p.name)}">${ico("plus")}</button>`}</div>`).join("") + foot;
+  }
+  const q = ui.pq.trim().toLowerCase();
+  const list = mine.filter((p) => !q || p.name.toLowerCase().includes(q));
+  return head + `<label class="search cp__search">${ico("search")}<input id="pq" placeholder="Поиск плагинов" autocomplete="off" value="${esc(ui.pq)}" /></label>
+    <div class="cp__list">${list.length ? list.map((p) => `<button class="cp__pick" data-cp-tag="${p.id}">${icon(p, "pi--xs")}${esc(p.name)}</button>`).join("") : `<div class="cp__none">Плагин не найден</div>`}</div>` + foot;
+}
+function openChatPlugins(keepFocus) {
+  const box = document.getElementById("cpDrop"); if (!box) return;
+  if (!keepFocus) { if (ui.drop === "cp") return closeDrops(); ui.pq = ""; }
+  closeDrops();
+  box.innerHTML = `<div class="drop cp${mob() ? " as-sheet" : ""}">${chatPluginsHtml()}</div>`;
+  ui.drop = "cp";
+  const i = document.getElementById("pq"); if (i && keepFocus) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); }
+}
+const setTag = (p) => { const t = document.getElementById("tag"); if (!t) return; t.innerHTML = tagHtml(p); const a = document.getElementById("ask"); a.placeholder = ""; a.focus(); };
 const tagHtml = (p) => `<span class="ctag" data-p="${p.id}">${icon(p)}${esc(p.name)}<button data-act="untag" aria-label="Убрать плагин">${ico("x")}</button></span>`;
 function answer(p, q) {
   let body = `<div>Готово. Использую плагин «${esc(p.name)}». Вот что нашлось по запросу «${esc(q)}».</div>`;
@@ -301,37 +340,66 @@ function toast(text, opt = {}) {
 let toastHide = null;
 function hideToast() { clearTimeout(toastT); document.getElementById("toast").classList.remove("is-on"); if (toastHide) { const f = toastHide; toastHide = null; f(); } }
 
-/* подключение из каталога: окно с описанием доступа (для плагинов с аккаунтом) → крутилка в карточке → плашка */
-function connectFromCatalog(p) {
+/* подключение — одинаково из каталога, со страницы и из чата (макеты 183:8476, 191:18355):
+   гость → окно входа Пикабу (183:8275); сервис с аккаунтом → окно «Подключить …»; дальше крутилка → плашка */
+function connect(p, then) {
+  if (guest()) return askLogin(() => connect(p, then));
   if (p.perms) {
+    pendingThen = then || null;
     modal(`<div class="modal__h">${icon(p)}<h3>Подключить ${esc(p.name)}</h3><button class="ibtn" data-act="close" aria-label="Закрыть">${ico("x")}</button></div>
       <dl>${p.perms.map(([t, d]) => `<b>${t}</b><span>${d}</span>`).join("")}</dl>
       <div class="modal__btns"><button class="btn" data-act="do-connect" data-id="${p.id}">Подключить</button><button class="btn btn--2" data-act="close">Отмена</button></div>`);
-  } else runConnect(p);
-}
-function runConnect(p) {
-  closeLayer(); hideToast();
-  ui.loading[p.id] = true; renderListSafe();
-  setTimeout(() => {
-    delete ui.loading[p.id];
-    if (p.failOnce && !S.failed.includes(p.id)) { S.failed.push(p.id); save(); renderListSafe(); return toast(`Плагин ${p.name} не подключен, попробуйте еще раз`, { err: true, act: ["Повторить", "retry"], id: p.id }); }
-    if (!S.connected.includes(p.id)) S.connected.push(p.id);
-    S.expired = S.expired.filter((x) => x !== p.id); save();
-    ui.justOn[p.id] = true; renderListSafe();
-    toast(`Плагин ${p.name} подключен`, { act: ["Попробовать", "try"], id: p.id, onHide: () => { delete ui.justOn[p.id]; renderListSafe(); } });
-  }, 1300);
-}
-const renderListSafe = () => { if (document.getElementById("list")) renderList(); else if (location.hash.startsWith("#/plugins/s/")) route(); };
-/* подключение со страницы плагина: окно «Разрешения» с переключателями (191:19877) */
-function connectFromPage(p, then) {
-  const perms = p.perms || [["Доступ к тексту в чате", "Плагин работает только с тем, что вы отправили в чат."]];
-  modal(`<div class="modal__h">${icon(p)}<h3>${esc(p.name)}</h3><button class="ibtn" data-act="close" aria-label="Закрыть">${ico("x")}</button></div>
-    <h4>Разрешения</h4>${perms.map(([t, d]) => `<div class="perm"><div><b>${t}</b><span>${d}</span></div><button class="tgl" role="switch" aria-checked="true" data-act="tgl" aria-label="${t}"></button></div>`).join("")}
-    <div class="modal__btns"><button class="btn" data-act="do-page-connect" data-id="${p.id}">Подключить</button><button class="btn btn--2" data-act="close">Отмена</button></div>`);
-  pendingThen = then || null;
+  } else runConnect(p, then);
 }
 let pendingThen = null;
-const menuHtml = (p, full) => (full ? `<button data-try="${p.id}">${ico("reply")}Попробовать сейчас</button>` : "") + `<button data-settings="${p.id}">${ico("gear")}Настройки</button><button class="danger" data-off="${p.id}">${ico("cancel")}Отключить</button>`;
+function runConnect(p, then) {
+  closeLayer(); hideToast();
+  ui.loading[p.id] = true; refresh();
+  setTimeout(() => {
+    delete ui.loading[p.id];
+    if (p.failOnce && !S.failed.includes(p.id)) { S.failed.push(p.id); save(); refresh(); return toast(`Плагин ${p.name} не подключен, попробуйте еще раз`, { err: true, act: ["Повторить", "retry"], id: p.id }); }
+    if (!S.connected.includes(p.id)) S.connected.push(p.id);
+    S.expired = S.expired.filter((x) => x !== p.id); save();
+    if (then) { refresh(); toast(`Плагин ${p.name} подключен`); return then(); }
+    const onPage = location.hash.startsWith("#/plugins/" + p.id);
+    if (!onPage) ui.justOn[p.id] = true;
+    refresh();
+    toast(`Плагин ${p.name} подключен`, onPage ? {} : { act: ["Попробовать", "try"], id: p.id, onHide: () => { delete ui.justOn[p.id]; refresh(); } });
+  }, 1300);
+}
+// перерисовать то, что сейчас на экране, не сбрасывая прокрутку
+function refresh() {
+  if (document.getElementById("list")) return renderList();
+  if (ui.drop === "cp") return openChatPlugins(true);
+  const h = location.hash;
+  if (h.startsWith("#/plugins/") && !h.startsWith("#/plugins/mcp")) { const y = scrollY; const m = document.getElementById("main"); const parts = h.slice(2).split("?")[0].split("/"); m.innerHTML = parts[1] === "s" ? vSet() : vPage(decodeURIComponent(parts[1])); sync(); scrollTo(0, y); }
+}
+/* «Разрешения» из меню «⋯» — окно с переключателями (191:19877) */
+function permsModal(p) {
+  modal(`<div class="modal__h">${icon(p)}<h3>${esc(p.name)}</h3><button class="ibtn" data-act="close" aria-label="Закрыть">${ico("x")}</button></div>
+    <h4>Разрешения</h4>${p.perms.map(([t, d]) => `<div class="perm"><div><b>${t}</b><span>${d}</span></div><button class="tgl" role="switch" aria-checked="true" data-act="tgl" aria-label="${t}"></button></div>`).join("")}
+    <div class="modal__btns"><button class="btn" data-act="perms-save">Сохранить</button><button class="btn btn--2" data-act="close">Отмена</button></div>`);
+}
+/* гость: окно входа Пикабу (183:10088) — светлое, с жёлтой полосой сверху */
+let afterLogin = null;
+function askLogin(then) {
+  afterLogin = then || null;
+  layer().innerHTML = `<div class="ovl ovl--light" data-ovl><div class="login" role="dialog" aria-modal="true" aria-label="Войти">
+    <div class="login__note">Необходимо войти или зарегистрироваться</div>
+    <div class="login__b"><h3>Войти</h3>
+      <input class="login__in" placeholder="Логин" autocomplete="off" /><input class="login__in" type="password" placeholder="Пароль" autocomplete="off" />
+      <button class="login__go" data-act="login">Войти</button><button class="login__new" data-act="login">Создать аккаунт</button>
+      <a class="login__fp" data-act="soon">Забыли пароль?</a>
+      <div class="login__or"><span>или продолжите с</span></div>
+      <button class="login__ya" data-act="login"><span class="ya">Я</span>Войти с Яндекс ID</button>
+      <button class="login__vk" data-act="login"><span class="vk">VK</span>Войти через VK ID</button></div></div></div>`;
+}
+const needLogin = (f) => (guest() ? (askLogin(f), true) : false);
+// меню «⋯» по макету 183:8964 / 183:8161: «Попробовать сейчас / Разрешения / Отключить».
+// «Разрешения» — только там, где их можно менять в Нейро (комментарий 215:25166); свой MCP — «Удалить»
+const menuHtml = (p, full) => (full ? `<button data-try="${p.id}">${ico("reply")}Попробовать сейчас</button>` : "")
+  + (p.perms ? `<button data-act="perms" data-id="${p.id}">${ico("shield")}Разрешения</button>` : "")
+  + (p.own ? `<button class="danger" data-act="ask-remove" data-id="${p.id}">${ico("trash")}Удалить</button>` : `<button class="danger" data-off="${p.id}">${ico("cancel")}Отключить</button>`);
 function disconnect(id) {
   const p = byId(id); if (!p) return;
   S.connected = S.connected.filter((x) => x !== id); S.expired = S.expired.filter((x) => x !== id);
@@ -344,31 +412,35 @@ const tryIn = (p, q) => go(`/chat?p=${p.id}${q ? "&q=" + encodeURIComponent(q) :
 
 /* ---------- клики ---------- */
 document.addEventListener("click", (e) => {
-  const t = e.target.closest("[data-act],[data-tab],[data-open],[data-connect],[data-page-connect],[data-prompt],[data-try],[data-settings],[data-off],[data-cat],[data-page],[data-cardmenu],[data-toast],[data-ovl]");
-  if (!t) { if (ui.drop) closeDrops(); return; }
-  if (t.matches("[data-ovl]")) { if (e.target === t) closeLayer(); return; }
+  const t = e.target.closest("[data-act],[data-tab],[data-open],[data-connect],[data-page-connect],[data-prompt],[data-try],[data-settings],[data-off],[data-cat],[data-page],[data-cardmenu],[data-toast],[data-ovl],[data-cp-tag],[data-cp-connect],[data-auth]");
+  if (!t) { if (ui.drop && !e.target.closest(".drop")) closeDrops(); return; }
+  if (t.matches("[data-ovl]")) { if (e.target === t) { afterLogin = null; closeLayer(); } return; }
+  if (t.dataset.auth) { S.auth = t.dataset.auth; save(); hideToast(); return route(); }
+  if (t.dataset.cpTag) { const p = byId(t.dataset.cpTag); closeDrops(); return setTag(p); }
+  if (t.dataset.cpConnect) { const p = byId(t.dataset.cpConnect); return connect(p, () => { if (document.getElementById("tag")) { closeDrops(); setTag(p); } }); }
   if (t.dataset.toast) { hideToast(); const p = byId(t.dataset.id); if (t.dataset.toast === "retry") return runConnect(p); return tryIn(p, p.q[0]); }
-  if (t.dataset.tab) { ui.tab = t.dataset.tab; ui.added = null; return renderList(); }
+  if (t.dataset.tab) { if (t.dataset.tab === "my" && needLogin(() => { ui.tab = "my"; route(); })) return; ui.tab = t.dataset.tab; ui.added = null; return renderList(); }
   if (t.dataset.cat) { ui.cat = t.dataset.cat; closeDrops(); return renderList(); }
   if (t.dataset.page) { ui.pg = Math.max(0, ui.pg + +t.dataset.page); const s = document.querySelector('[data-sec="popular"]'); s.outerHTML = popularHtml(); document.querySelector('[data-sec="popular"]').classList.add("is-hover"); return; }
   if (t.dataset.cardmenu) { const p = byId(t.dataset.cardmenu); return openDrop(t.nextElementSibling, "card-" + p.id + "-" + [...document.querySelectorAll(".card__menu")].indexOf(t.nextElementSibling), menuHtml(p, true), "drop--right"); }
-  if (t.dataset.try) { const p = byId(t.dataset.try); return isExp(p) ? connectFromPage(p, () => tryIn(p, p.q[0])) : tryIn(p, p.q[0]); }
+  if (t.dataset.try) { const p = byId(t.dataset.try); closeDrops(); return isExp(p) ? connect(p, () => tryIn(p, p.q[0])) : tryIn(p, p.q[0]); }
   if (t.dataset.settings) return go(`/plugins/${t.dataset.settings}`);
   if (t.dataset.off) return disconnect(t.dataset.off);
-  if (t.dataset.connect) return connectFromCatalog(byId(t.dataset.connect));
-  if (t.dataset.pageConnect) return connectFromPage(byId(t.dataset.pageConnect));
-  if (t.dataset.prompt) { const p = byId(t.dataset.prompt), q = p.q[+t.dataset.i]; return isOn(p) && !isExp(p) ? tryIn(p, q) : connectFromPage(p, () => tryIn(p, q)); }
+  if (t.dataset.connect) return connect(byId(t.dataset.connect));
+  if (t.dataset.pageConnect) return connect(byId(t.dataset.pageConnect));
+  if (t.dataset.prompt) { const p = byId(t.dataset.prompt), q = p.q[+t.dataset.i]; return isOn(p) && !isExp(p) ? tryIn(p, q) : connect(p, () => tryIn(p, q)); }
   if (t.dataset.open) return go(`/plugins/${t.dataset.open}`);
   const a = t.dataset.act;
-  if (a === "close") { pendingThen = null; return closeLayer(); }
-  if (a === "do-connect") return runConnect(byId(t.dataset.id));
+  if (a === "close") { pendingThen = null; afterLogin = null; return closeLayer(); }
+  if (a === "close-drop") return closeDrops();
+  if (a === "do-connect") { const f = pendingThen; pendingThen = null; return runConnect(byId(t.dataset.id), f); }
   if (a === "tgl") return t.setAttribute("aria-checked", t.getAttribute("aria-checked") === "true" ? "false" : "true");
-  if (a === "do-page-connect") {
-    const p = byId(t.dataset.id); t.innerHTML = '<span class="spin"></span>'; t.disabled = true;
-    return setTimeout(() => { if (!S.connected.includes(p.id)) S.connected.push(p.id); S.expired = S.expired.filter((x) => x !== p.id); save(); closeLayer(); const f = pendingThen; pendingThen = null; if (f) f(); else route(); toast(`Плагин ${p.name} подключен`); }, 1000);
-  }
-  if (a === "plus") return openDrop(document.getElementById("plusDrop"), "plus", `<button data-act="mcp">${ico("plus")}Подключить MCP-сервер</button>`);
-  if (a === "mcp") { ui.mcp = { url: "", st: "form" }; return go("/plugins/mcp"); }
+  if (a === "perms") { closeDrops(); return permsModal(byId(t.dataset.id)); }
+  if (a === "perms-save") { closeLayer(); return toast("Разрешения сохранены"); }
+  if (a === "login") { S.auth = "user"; save(); closeLayer(); const f = afterLogin; afterLogin = null; demoBar(); if (f) f(); else route(); return; }
+  if (a === "chat-plugins") return openChatPlugins();
+  if (a === "plus") { if (needLogin(() => go("/plugins"))) return; return openDrop(document.getElementById("plusDrop"), "plus", `<button data-act="mcp">${ico("plus")}Подключить MCP-сервер</button>`); }
+  if (a === "mcp") { ui.mcp = { name: "", url: "", st: "form" }; return go("/plugins/mcp"); }
   if (a === "cats") {
     const counts = (c) => (c === "all" ? all().length : all().filter((p) => (c === "Свои плагины" ? p.own : p.cat === c)).length);
     t.classList.add("is-open");
@@ -377,30 +449,33 @@ document.addEventListener("click", (e) => {
   if (a === "clear-q") { ui.q = ""; document.getElementById("q").value = ""; return renderList(); }
   if (a === "tab-all") { ui.tab = "all"; return renderList(); }
   if (a === "to-my") { ui.tab = "my"; return go("/plugins"); }
-  if (a === "page-menu") { const p = byId(location.hash.split("/")[2]); return openDrop(document.getElementById("pageDrop"), "page", menuHtml(p, false), "drop--right"); }
+  if (a === "page-menu") { const p = byId(decodeURIComponent(location.hash.split("?")[0].split("/")[2])); return openDrop(document.getElementById("pageDrop"), "page", menuHtml(p, false), "drop--right"); }
   if (a === "ask-remove") {
-    const p = byId(t.dataset.id);
-    return modal(`<h4>Удалить плагин?</h4><p>«${esc(p.name)}» исчезнет из «Моих плагинов» и станет недоступна в чате. Сервер можно подключить заново.</p>
-      <div class="modal__btns"><button class="btn btn--red" data-act="do-remove" data-id="${p.id}">Удалить</button><button class="btn btn--2" data-act="close">Отмена</button></div>`);
+    // окно по макету 215:24312: заголовок с крестиком, «Удалить» — основная кнопка
+    const p = byId(t.dataset.id); closeDrops();
+    return modal(`<div class="modal__h"><h3>Удалить «${esc(p.name)}»</h3><button class="ibtn" data-act="close" aria-label="Закрыть">${ico("x")}</button></div><p>Сервер исчезнет из «Моих плагинов». Чтобы снова пользоваться им, подключите его заново.</p>
+      <div class="modal__btns modal__btns--auto"><button class="btn" data-act="do-remove" data-id="${p.id}">Удалить</button><button class="btn btn--2" data-act="close">Отмена</button></div>`);
   }
   if (a === "do-remove") { const n = byId(t.dataset.id).name; S.own = S.own.filter((x) => x.id !== t.dataset.id); save(); closeLayer(); ui.tab = "my"; go("/plugins"); return toast(`Плагин ${n} удалён`); }
   if (a === "mcp-check") {
-    const url = document.getElementById("mcpUrl").value.trim(); ui.mcp.url = url;
-    if (!/^https?:\/\/\S+\.\S+/.test(url)) { ui.mcp.st = "bad"; return route(); }
-    if (S.own.some((o) => o.url === url)) { ui.mcp.st = "dup"; return route(); }
-    ui.mcp.st = "check"; route();
-    return setTimeout(() => { ui.mcp.st = /error/i.test(url) ? "fail" : "preview"; if (location.hash.startsWith("#/plugins/mcp")) route(); }, 1300);
-  }
-  if (a === "mcp-back") { ui.mcp.st = "form"; return route(); }
-  if (a === "mcp-connect") {
-    ui.mcp.st = "connecting"; route();
+    const m = ui.mcp; m.name = document.getElementById("mcpName").value.trim(); m.url = document.getElementById("mcpUrl").value.trim();
+    if (!m.name || !m.url) return;
+    if (!/^https?:\/\/\S+\.\S+/.test(m.url)) { m.st = "bad"; return route(); }
+    if (S.own.some((o) => o.url === m.url)) { m.st = "dup"; route(); return toast("Этот сервер уже есть в «Моих плагинах»."); }
+    m.st = "check"; route();
     return setTimeout(() => {
-      // адрес со словом «fail» — первая попытка подключения не проходит (состояние из макета)
-      if (/fail/i.test(ui.mcp.url) && !ui.mcp.failedOnce) { ui.mcp.failedOnce = true; ui.mcp.st = "connect-fail"; return route(); }
+      if (!location.hash.startsWith("#/plugins/mcp")) return;
+      // адрес со словом «error» — сервер недоступен; «fail» — первый вход в сервис (OAuth) не проходит
+      if (/error/i.test(m.url)) { m.st = "fail"; return route(); }
+      if (/fail/i.test(m.url) && !m.failedOnce) { m.failedOnce = true; m.st = "form"; route(); return toast("Не удалось войти в сервис, попробуйте ещё раз.", { err: true }); }
       const id = "mcp-" + Date.now().toString(36);
-      S.own.push({ id, own: true, name: "База команды", cat: "Свои плагины", d: "Ищет документы команды и кратко пересказывает найденное.", url: ui.mcp.url, q: ["Найди документ про онбординг", "Что нового в базе за неделю?", "Перескажи регламент отпусков"] });
-      save(); ui.mcp = { url: "", st: "form" }; ui.tab = "my"; ui.added = id; go("/plugins");
-    }, 1100);
+      const team = /^база команды$/i.test(m.name);
+      S.own.push({ id, own: true, name: m.name, cat: "Свои плагины", url: m.url,
+        d: "Нейро ищет документы команды, кратко пересказывает их и помогает собрать выводы из нескольких материалов.",
+        bt: team ? "Что найдём\nв базе команды?" : `Что найдём\nв «${m.name}»?`,
+        q: ["Найди инструкцию по онбордингу", "Кратко перескажи регламент", "Собери выводы из отчётов команды"] });
+      save(); ui.mcp = { name: "", url: "", st: "form" }; go(`/plugins/${id}`); toast("Плагин подключён");
+    }, 1300);
   }
   if (a === "untag") { document.getElementById("tag").innerHTML = ""; document.getElementById("ask").placeholder = "Спросить Пикабу Нейро…"; return; }
   if (a === "send") {
@@ -415,17 +490,33 @@ document.addEventListener("click", (e) => {
   if (a === "open-side") return document.querySelector(".app").classList.add("side-open");
   if (a === "close-side") return document.querySelector(".app").classList.remove("side-open");
   if (a === "soon") return toast("В прототипе этот раздел не нарисован");
-  if (a === "reset") { try { localStorage.removeItem(KEY); } catch (er) {} S = fresh(); Object.assign(ui, { tab: "all", cat: "all", q: "", pg: 0, loading: {}, added: null, mcp: { url: "", st: "form" } }); return go("/plugins"); }
+  if (a === "reset") { try { localStorage.removeItem(KEY); } catch (er) {} S = fresh(); Object.assign(ui, { tab: "all", cat: "all", q: "", pg: 0, loading: {}, added: null, mcp: { name: "", url: "", st: "form" } }); hideToast(); return go("/plugins"); }
 });
 document.addEventListener("input", (e) => {
-  if (e.target.id === "mcpUrl") { ui.mcp.url = e.target.value; const b = document.getElementById("mcpGo"); if (b) b.disabled = !e.target.value.trim(); }
+  if (e.target.id === "mcpUrl" || e.target.id === "mcpName") {
+    ui.mcp[e.target.id === "mcpUrl" ? "url" : "name"] = e.target.value;
+    // правка после ошибки возвращает обычное состояние поля
+    if (["fail", "bad", "dup"].includes(ui.mcp.st)) { ui.mcp.st = "form"; const f = e.target.id; route(); const el = document.getElementById(f); el.focus(); el.setSelectionRange(el.value.length, el.value.length); }
+    const b = document.getElementById("mcpGo"); if (b) b.disabled = !(ui.mcp.name.trim() && ui.mcp.url.trim());
+  }
+  if (e.target.id === "pq") { ui.pq = e.target.value; const l = document.querySelector(".cp__list"); if (l) { const q = ui.pq.trim().toLowerCase(); const list = all().filter((p) => isOn(p) && !isExp(p) && (!q || p.name.toLowerCase().includes(q))); l.innerHTML = list.length ? list.map((p) => `<button class="cp__pick" data-cp-tag="${p.id}">${icon(p, "pi--xs")}${esc(p.name)}</button>`).join("") : `<div class="cp__none">Плагин не найден</div>`; } }
   if (e.target.id === "ask") { const b = document.querySelector("[data-act=send]"); if (b) b.innerHTML = ico(e.target.value.trim() ? "send" : "mic"); }
 });
 document.addEventListener("keydown", (e) => {
   if (e.key === "Escape") { closeLayer(); closeDrops(); }
   if (e.key === "Enter" && e.target.id === "ask" && !e.shiftKey) { e.preventDefault(); document.querySelector("[data-act=send]").click(); }
-  if (e.key === "Enter" && e.target.id === "mcpUrl") document.getElementById("mcpGo")?.click();
+  if (e.key === "Enter" && (e.target.id === "mcpUrl" || e.target.id === "mcpName")) document.getElementById("mcpGo")?.click();
 });
 document.addEventListener("mouseout", (e) => { const s = e.target.closest && e.target.closest(".sec.is-hover"); if (s && !s.contains(e.relatedTarget)) s.classList.remove("is-hover"); });
+/* панель прототипа (не часть интерфейса): гость / вошёл, подсказка для проверки состояний, сброс */
+function demoBar(parts) {
+  parts = parts || location.hash.replace(/^#\/?/, "").split("?")[0].split("/");
+  const tip = parts[1] === "mcp" ? "Ошибки: адрес со словом error — сервер недоступен, fail — не удалось войти; тот же адрес второй раз — уже подключён"
+    : parts[0] === "chat" ? "«Плагины» под полем: подключённые с поиском; если подключённых нет — популярные с «+»"
+    : guest() ? "Гость: «+», «Подключить» и «Мои плагины» просят войти" : "Яндекс Почта с первого раза не подключается — проверка ошибки";
+  document.getElementById("demo").innerHTML = `<b>Прототип «Плагины»</b>
+    <div class="demo__sw"><button data-auth="guest" class="${guest() ? "is-on" : ""}">Гость</button><button data-auth="user" class="${guest() ? "" : "is-on"}">Вошёл</button></div>
+    <span>${tip}</span><button data-act="reset">Сбросить всё</button>`;
+}
 function sync() { document.querySelectorAll("i[data-ico]:empty").forEach((i) => (i.outerHTML = ico(i.dataset.ico))); }
 route();
